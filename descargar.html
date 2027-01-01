@@ -3,7 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Descargar Luna · Ciclo Menstrual</title>
+  <meta name="theme-color" content="#fbf3f7" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <title>Instalar o Descargar Luna · Ciclo Menstrual</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -27,16 +31,13 @@
       text-align: center;
       box-shadow: 0 12px 32px rgba(92, 58, 82, 0.1);
     }
-    .badge {
-      width: 56px;
-      height: 56px;
+    .app-logo {
+      width: 82px;
+      height: 82px;
+      border-radius: 22px;
       margin: 0 auto 14px;
-      border-radius: 50%;
-      background: #fde5ee;
-      color: #d86289;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      display: block;
+      box-shadow: 0 8px 20px rgba(235, 122, 157, 0.32);
     }
     h1 {
       margin: 0 0 8px;
@@ -45,7 +46,7 @@
       letter-spacing: -0.02em;
     }
     p {
-      margin: 0 0 22px;
+      margin: 0 0 20px;
       font-size: 14px;
       color: #7c6978;
       line-height: 1.5;
@@ -58,7 +59,10 @@
       font-size: 15px;
       font-weight: 700;
       text-decoration: none;
+      border: none;
+      cursor: pointer;
       margin-bottom: 10px;
+      font-family: inherit;
       transition: transform 0.15s ease;
     }
     .btn:active { transform: scale(0.98); }
@@ -82,23 +86,31 @@
 </head>
 <body>
   <main class="card">
-    <div class="badge" aria-hidden="true">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-        <polyline points="7 10 12 15 17 10"></polyline>
-        <line x1="12" y1="15" x2="12" y2="3"></line>
-      </svg>
-    </div>
+    <img class="app-logo" src="./icons/icon-192.png" alt="Logo Luna" />
     <h1>Luna · Ciclo Menstrual</h1>
-    <p>Tocá el botón para descargar el archivo <strong>ciclo-menstrual.html</strong> en tu dispositivo o abrí la app directamente en el navegador.</p>
-    <a class="btn btn-primary" id="dl-link" href="./ciclo-menstrual.html" download="ciclo-menstrual.html">Descargar ciclo-menstrual.html</a>
-    <a class="btn btn-secondary" href="./index.html">Abrir la app en el navegador</a>
+    <p>Instalá <strong>Luna</strong> con su logo en la pantalla de inicio para abrirla como una app propia (sin barra de Chrome), o descargá el archivo HTML.</p>
+    <button class="btn btn-primary" id="btn-install-now" style="display:none;">Instalar Luna en el celular</button>
+    <a class="btn btn-primary" id="btn-open-app" href="./index.html">Abrir e instalar Luna</a>
+    <a class="btn btn-secondary" id="dl-link" href="./ciclo-menstrual.html" download="ciclo-menstrual.html">Descargar archivo ciclo-menstrual.html</a>
     <p class="note">Todos tus datos se guardan solo en tu dispositivo.</p>
   </main>
   <script>
-    window.addEventListener('load', function () {
-      var a = document.getElementById('dl-link');
-      if (a) a.click();
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+    }
+    var deferredPrompt = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById('btn-install-now').style.display = 'block';
+      document.getElementById('btn-open-app').className = 'btn btn-secondary';
+    });
+    document.getElementById('btn-install-now').addEventListener('click', function () {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      deferredPrompt.userChoice.then(function () {
+        deferredPrompt = null;
+      });
     });
   </script>
 </body>

@@ -3,9 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-title" content="Luna Ciclo" />
-  <meta name="theme-color" content="#fbf3f7" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Luna" />
+  <meta name="theme-color" content="#fbf3f7" id="meta-theme-color" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <title>Luna · Seguimiento del Ciclo Menstrual</title>
   <meta name="description" content="Aplicación web interactiva para registrar y seguir el ciclo menstrual, predecir el próximo período, ventana fértil, ovulación y síntomas diarios." />
   <style data-app-own="true">
@@ -2056,6 +2062,14 @@
           <button class="demo-banner-btn" id="btn-banner-setup">Configurar</button>
         </div>
 
+        <div class="demo-banner" id="pwa-install-banner" style="display:none;">
+          <div class="demo-banner-text">
+            <strong>Instalar Luna en tu celular</strong>
+            Agregala con su logo en tu pantalla para abrirla directo sin navegador.
+          </div>
+          <button class="demo-banner-btn" id="btn-pwa-install">Instalar</button>
+        </div>
+
         <section id="today-logged-section" style="display:none;">
           <div class="logged-strip-card">
             <div class="section-header" style="margin-bottom:4px;">
@@ -2679,6 +2693,8 @@
       function applyTheme() {
         const isDark = state.settings.theme === 'dark';
         document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+        const metaTheme = document.getElementById('meta-theme-color');
+        if (metaTheme) metaTheme.setAttribute('content', isDark ? '#2c2633' : '#fbf3f7');
         const moon = document.getElementById('icon-theme-moon');
         const sun = document.getElementById('icon-theme-sun');
         if (moon && sun) {
@@ -4103,13 +4119,63 @@
         triggerHtmlDownload();
       }
 
+      // PWA Service Worker & Native Install Prompt
+      let deferredInstallPrompt = null;
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
+      if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+        });
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const banner = document.getElementById('pwa-install-banner');
+        if (banner && !isStandalone) banner.style.display = 'flex';
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        const banner = document.getElementById('pwa-install-banner');
+        if (banner) banner.style.display = 'none';
+        showToast('Luna instalada en tu pantalla de inicio');
+      });
+
+      async function triggerPwaInstall() {
+        if (!deferredInstallPrompt) return false;
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          deferredInstallPrompt = null;
+          const banner = document.getElementById('pwa-install-banner');
+          if (banner) banner.style.display = 'none';
+          return true;
+        }
+        return false;
+      }
+
+      const pwaBannerBtn = document.getElementById('btn-pwa-install');
+      if (pwaBannerBtn) {
+        pwaBannerBtn.addEventListener('click', () => {
+          triggerPwaInstall();
+        });
+      }
+
       function openShareAppModal() {
-        openModal('Descargar o compartir app', `
+        const installBtnHtml = deferredInstallPrompt ? `
+          <button class="primary-pill-btn" id="modal-btn-install-pwa" style="width:100%;">
+            Instalar Luna como aplicación (con logo)
+          </button>
+        ` : '';
+        openModal('Instalar o compartir app', `
           <p style="font-size:13px;color:var(--text-secondary);margin-top:0;line-height:1.5;">
-            Descargá el archivo <strong>ciclo-menstrual.html</strong> para enviarlo como documento por WhatsApp a otra persona.
+            Podés instalar <strong>Luna</strong> como aplicación en tu celular (con su propio logo y sin barra de Chrome) o descargar el archivo <strong>ciclo-menstrual.html</strong> para pasarlo por WhatsApp.
           </p>
           <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px;">
-            <button class="primary-pill-btn" id="modal-btn-share-wa" style="width:100%;">
+            ${installBtnHtml}
+            <button class="${deferredInstallPrompt ? 'secondary-pill-btn' : 'primary-pill-btn'}" id="modal-btn-share-wa" style="width:100%;">
               Compartir archivo (WhatsApp / Apps)
             </button>
             <button class="secondary-pill-btn" id="modal-btn-dl-html" style="width:100%;">
@@ -4121,6 +4187,13 @@
           </div>
         `);
 
+        const modalInstallBtn = document.getElementById('modal-btn-install-pwa');
+        if (modalInstallBtn) {
+          modalInstallBtn.addEventListener('click', async () => {
+            const ok = await triggerPwaInstall();
+            if (ok) closeModal();
+          });
+        }
         document.getElementById('modal-btn-share-wa').addEventListener('click', () => {
           shareHtmlFile();
         });
